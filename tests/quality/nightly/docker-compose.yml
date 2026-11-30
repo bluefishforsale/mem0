@@ -73,9 +73,6 @@ services:
       # nothing outside this compose network can reach the port.
       AUTH_DISABLED: "true"
       MEM0_TELEMETRY: "false"
-      # The image has no /app/history (ocean mounts one) and the server dies
-      # at startup without the directory.
-      HISTORY_DB_PATH: /tmp/history.db
     # The image's CMD, after the trust bundle is built. A CA that is not a
     # certificate fails the run here, at start, not one extraction at a time.
     command:

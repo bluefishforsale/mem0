@@ -24,6 +24,10 @@ Putting a default back here would hide the next regression of that kind.
 """
 
 import os
+import tempfile
 
 os.environ.setdefault("JWT_SECRET", "test-only-not-a-real-secret")
 os.environ.setdefault("POSTGRES_HOST", "127.0.0.1")
+# main.py creates the history directory at import, and the image's /app is not
+# writable (or present) on a laptop or a CI runner.
+os.environ.setdefault("HISTORY_DB_PATH", os.path.join(tempfile.mkdtemp(prefix="mem0-test-"), "history.db"))

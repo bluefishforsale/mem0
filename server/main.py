@@ -161,6 +161,10 @@ DEFAULT_CONFIG = {
 }
 
 
+# The image ships without /app/history and sqlite won't create a missing parent,
+# so without this the server dies at boot unless a volume happens to be mounted.
+os.makedirs(os.path.dirname(HISTORY_DB_PATH) or ".", exist_ok=True)
+
 set_session_factory(SessionLocal)
 initialize_state(DEFAULT_CONFIG)
 
