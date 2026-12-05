@@ -1,12 +1,13 @@
 name: build-and-push
 
-# Ships server/Dockerfile to GHCR. Homelab's deploy poller deploys it once the
+# Ships server/Dockerfile to GHCR. A downstream deploy picks it up once the
 # build job succeeds.
 #
 # NOTE: the image is smoke-tested BEFORE it is pushed, so the build job only
-# succeeds, and homelab only deploys, on an image that started. `docker build` exits 0 on an image that cannot start, and the
-# homelab policy is halt-and-alert with no auto-rollback, so a bad push here
-# would recreate the working container with a crashlooping one and stop.
+# succeeds, and the image only deploys, once it has started. `docker build`
+# exits 0 on an image that cannot start, and the deploy halts on an unhealthy
+# service rather than rolling back, so a bad push here would replace the
+# working container with a crashlooping one and stop.
 
 on:
   push:
@@ -22,14 +23,14 @@ env:
   IMAGE_NAME: ${{ github.repository_owner }}/mem0-api-server
 
 jobs:
-  # homelab's deploy_poller.yaml watches this job by name; don't rename it.
+  # The downstream deploy watches this job by name; don't rename it.
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
 
-    # Same image ocean runs, so the schema the smoke test migrates is the
+    # Same image production runs, so the schema the smoke test migrates is the
     # schema production migrates.
     services:
       postgres:
@@ -47,15 +48,15 @@ jobs:
           --health-retries 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       # Built and loaded locally, not pushed. Nothing reaches GHCR until the
       # smoke test below has actually started the app.
       - name: Build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: server/Dockerfile
@@ -95,7 +96,7 @@ jobs:
             "${REGISTRY}/${IMAGE_NAME}:${GITHUB_SHA}" \
             sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000"
 
-          # /docs is the same liveness signal ocean's healthcheck uses: there is
+          # /docs is the same liveness signal the production healthcheck uses: there is
           # no /health route in this app.
           up=""
           for i in $(seq 1 60); do
@@ -136,7 +137,7 @@ jobs:
         run: docker logs mem0-smoke || true
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}

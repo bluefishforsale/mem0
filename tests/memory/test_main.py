@@ -896,7 +896,7 @@ class TestEntityBoostParallelism:
         """A near neighbour that is a different thing must not boost its memories.
 
         Regression: the floor was 0.5, and every one of 200 nearest-neighbour
-        pairs sampled from ocean's entity store cleared it. Under nomic, short
+        pairs sampled from a production entity store cleared it. Under nomic, short
         templated entities sit around 0.68 ("PR #16" vs "PR #593", "Batch 2" vs
         "Episode 2"), so a query naming any PR boosted every memory naming one.
         """

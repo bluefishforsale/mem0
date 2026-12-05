@@ -57,7 +57,7 @@ class TestKeywordSearchMatching:
         texts = [
             "user prefer local inference for the homelab",
             "the deploy pipeline build a container on merge",
-            "postgres hold the memory store on ocean",
+            "postgres hold the memory store on atlas",
         ]
         self.store.insert(
             vectors=[[0.1] * DIMS for _ in texts],
@@ -74,7 +74,7 @@ class TestKeywordSearchMatching:
         contributed nothing to any ranking. Measured against the live store:
         one term matched 66 of 2821 rows, seven terms matched 0.
         """
-        results = self.store.keyword_search(query="homelab ocean deploy", top_k=10)
+        results = self.store.keyword_search(query="homelab atlas deploy", top_k=10)
 
         assert results, "a query whose terms are spread across memories matched nothing"
         assert len(results) >= 3, (

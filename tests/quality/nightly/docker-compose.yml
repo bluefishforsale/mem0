@@ -1,8 +1,9 @@
 # Throwaway stack for the nightly LOCOMO benchmark, built from the commit under
-# test. Shaped like ocean's mem0 (same pgvector image, local nomic embeddings,
-# gpt-4o-mini extraction) so the numbers describe what production would do.
+# test. Shaped like the production mem0 (same pgvector image, local nomic
+# embeddings, gpt-4o-mini extraction) so the numbers describe what production
+# would do.
 #
-# NOTE: no bind mounts and no published ports. The homelab runners drive the
+# NOTE: no bind mounts and no published ports. The CI runners drive the
 # host's Docker daemon through its socket, so a bind path would resolve on the
 # host, not in the runner's checkout. Files reach containers through build
 # contexts; results come back through `docker cp`. See run.sh.
@@ -52,22 +53,23 @@ services:
       APP_DB_NAME: mem0_app
       OPENAI_API_KEY: sk-local
       OPENAI_BASE_URL: http://ollama:11434/v1
-      MEM0_DEFAULT_EMBEDDER_MODEL: nomic-embed-homelab
+      MEM0_DEFAULT_EMBEDDER_MODEL: nomic-embed-pinned
       MEM0_EMBEDDING_DIMS: "768"
       MEM0_DEFAULT_LLM_MODEL: gpt-4o-mini
-      # OpenAI by default. The homelab nightly points this at ai-gateway on
-      # ocean and passes a gateway caller key as the API key, never a provider
-      # key, so the gateway counts and caps every extraction call.
-      MEM0_LLM_BASE_URL: ${EXTRACTION_BASE_URL:-https://api.openai.com/v1}
+      # Required, with no provider default: point it at a gateway that counts
+      # and caps every extraction call, and pass a gateway caller key as the
+      # API key, never a provider key. A default here would send a run that
+      # forgot to set it straight to the provider, uncounted.
+      MEM0_LLM_BASE_URL: ${EXTRACTION_BASE_URL:?set EXTRACTION_BASE_URL}
       MEM0_LLM_API_KEY: ${EXTRACTION_OPENAI_API_KEY:?set EXTRACTION_OPENAI_API_KEY}
-      # PEM of a private CA to trust for extraction, empty for none. ai-gateway
-      # serves TLS from one. An env var rather than a file because this stack
+      # PEM of a private CA to trust for extraction, empty for none, for a
+      # gateway that serves TLS from one. An env var rather than a file because this stack
       # has no bind mounts (see the top of this file); the command below
       # appends it to certifi's bundle.
       EXTRACTION_CA_PEM: ${EXTRACTION_CA_PEM:-}
       # The openai SDK's httpx client reads SSL_CERT_FILE when set. It replaces
       # the trust store rather than adding to it, so the file is certifi's
-      # bundle plus the CA, not the CA alone. Same arrangement as ocean's mem0.
+      # bundle plus the CA, not the CA alone. Same arrangement as production.
       SSL_CERT_FILE: /tmp/ca-bundle.crt
       # The benchmark's OSS client sends no credentials. Safe only because
       # nothing outside this compose network can reach the port.
@@ -102,7 +104,7 @@ services:
       mem0:
         condition: service_healthy
     environment:
-      # Answerer and judge: an OpenAI-compatible endpoint (ocean's llama.cpp).
+      # Answerer and judge: an OpenAI-compatible endpoint, such as llama.cpp.
       # Extraction never sees these; it runs inside the mem0 container.
       OPENAI_BASE_URL: ${JUDGE_BASE_URL:?set JUDGE_BASE_URL}
       OPENAI_API_KEY: ${JUDGE_API_KEY:?set JUDGE_API_KEY}
@@ -114,7 +116,7 @@ services:
       PG_DSN: postgresql://postgres:nightly@postgres:5432/postgres
       # PEM of a private CA to trust for the judge, empty for none: the same
       # arrangement as EXTRACTION_CA_PEM on the mem0 service, for a judge
-      # reached through ai-gateway. The harness calls it with the openai SDK,
+      # reached through a gateway. The harness calls it with the openai SDK,
       # whose httpx client reads SSL_CERT_FILE.
       JUDGE_CA_PEM: ${JUDGE_CA_PEM:-}
       SSL_CERT_FILE: /tmp/ca-bundle.crt
