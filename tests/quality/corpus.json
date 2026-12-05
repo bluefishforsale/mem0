@@ -4,22 +4,22 @@
     {
       "id": "m001",
       "age_days": 120,
-      "text": "ocean is the main Docker host and runs the mem0, Plex and Grafana containers."
+      "text": "atlas is the main Docker host and runs the mem0, Plex and Grafana containers."
     },
     {
       "id": "m002",
       "age_days": 200,
-      "text": "node006 is a Proxmox node with 128 GB of RAM and two NVMe drives."
+      "text": "pve2 is a Proxmox node with 128 GB of RAM and two NVMe drives."
     },
     {
       "id": "m003",
       "age_days": 90,
-      "text": "nas01 stores media on a ZFS pool named data01, laid out as RAIDZ2 across eight 16 TB drives."
+      "text": "nas01 stores media on a ZFS pool named media01, laid out as RAIDZ2 across eight 16 TB drives."
     },
     {
       "id": "m004",
       "age_days": 15,
-      "text": "Two drives in the data01 pool, sdh and sdi, are throwing SMART errors and need replacing."
+      "text": "Two drives in the media01 pool, sdh and sdi, are throwing SMART errors and need replacing."
     },
     {
       "id": "m005",
@@ -29,12 +29,12 @@
     {
       "id": "m006",
       "age_days": 300,
-      "text": "Unbound on the pihole box resolves DNS for the homelab and forwards to Quad9."
+      "text": "Unbound on the DNS box resolves DNS for the homelab and forwards to Quad9."
     },
     {
       "id": "m007",
       "age_days": 60,
-      "text": "Cloudflare DDNS updates home.terrac.com every five minutes from a cron job on ocean."
+      "text": "Cloudflare DDNS updates home.example.com every five minutes from a cron job on atlas."
     },
     {
       "id": "m008",
@@ -44,7 +44,7 @@
     {
       "id": "m009",
       "age_days": 45,
-      "text": "gh-runner-01 hosts four ephemeral self-hosted GitHub Actions runners for the homelab repo."
+      "text": "ci-runner-1 hosts four ephemeral self-hosted GitHub Actions runners for the homelab repo."
     },
     {
       "id": "m010",
@@ -54,7 +54,7 @@
     {
       "id": "m011",
       "age_days": 150,
-      "text": "Grafana dashboards live on ocean at port 3000 behind the nginx reverse proxy."
+      "text": "Grafana dashboards live on atlas at port 3000 behind the nginx reverse proxy."
     },
     {
       "id": "m012",
@@ -79,7 +79,7 @@
     {
       "id": "m016",
       "age_days": 80,
-      "text": "Vaultwarden runs on node005 and is backed up nightly to nas01."
+      "text": "Vaultwarden runs on pve1 and is backed up nightly to nas01."
     },
     {
       "id": "m017",
@@ -94,12 +94,12 @@
     {
       "id": "m019",
       "age_days": 5,
-      "text": "ocean ran out of disk on /var/lib/docker, so a nightly image prune timer was added."
+      "text": "atlas ran out of disk on /var/lib/docker, so a nightly image prune timer was added."
     },
     {
       "id": "m020",
       "age_days": 70,
-      "text": "mem0 on ocean stores vectors in pgvector in the mem0-postgres container and gets nomic embeddings from mem0-ollama."
+      "text": "mem0 on atlas stores vectors in pgvector in the mem0-postgres container and gets nomic embeddings from mem0-ollama."
     },
     {
       "id": "m021",
@@ -124,7 +124,7 @@
     {
       "id": "m025",
       "age_days": 25,
-      "text": "node005 kernel panics were traced to a failing stick of RAM in slot B2."
+      "text": "pve1 kernel panics were traced to a failing stick of RAM in slot B2."
     },
     {
       "id": "m026",
@@ -154,7 +154,7 @@
     {
       "id": "m031",
       "age_days": 220,
-      "text": "Plex runs on ocean with hardware transcoding on an Intel Arc A380."
+      "text": "Plex runs on atlas with hardware transcoding on an Intel Arc A380."
     },
     {
       "id": "m032",
@@ -179,7 +179,7 @@
     {
       "id": "m036",
       "age_days": 60,
-      "text": "NZBGet downloads to /mnt/data01/downloads and the arr apps hardlink completed files from there."
+      "text": "NZBGet downloads to /mnt/media01/downloads and the arr apps hardlink completed files from there."
     },
     {
       "id": "m037",
@@ -529,27 +529,27 @@
     {
       "id": "m106",
       "age_days": 60,
-      "text": "node005 runs Proxmox 8.1."
+      "text": "pve1 runs Proxmox 8.1."
     },
     {
       "id": "m107",
       "age_days": 14,
-      "text": "node006 was upgraded to Proxmox 8.2."
+      "text": "pve2 was upgraded to Proxmox 8.2."
     },
     {
       "id": "m108",
       "age_days": 50,
-      "text": "Port 8888 on the laptop is the SSH tunnel to the mem0 API on ocean."
+      "text": "Port 8888 on the laptop is the SSH tunnel to the mem0 API on atlas."
     },
     {
       "id": "m109",
       "age_days": 50,
-      "text": "Port 8080 on ocean is the Tdarr web UI."
+      "text": "Port 8080 on atlas is the Tdarr web UI."
     },
     {
       "id": "m110",
       "age_days": 50,
-      "text": "Port 9090 on ocean is Prometheus."
+      "text": "Port 9090 on atlas is Prometheus."
     },
     {
       "id": "m111",
@@ -599,12 +599,12 @@
     {
       "id": "m120",
       "age_days": 37,
-      "text": "Home Assistant now runs as a VM on node006."
+      "text": "Home Assistant now runs as a VM on pve2."
     },
     {
       "id": "m121",
       "age_days": 210,
-      "text": "Home Assistant runs in Docker on ocean."
+      "text": "Home Assistant runs in Docker on atlas."
     },
     {
       "id": "m122",
@@ -629,7 +629,7 @@
     {
       "id": "m126",
       "age_days": 26,
-      "text": "Qwen3 Coder 30B runs on node006 for local coding experiments."
+      "text": "Qwen3 Coder 30B runs on pve2 for local coding experiments."
     },
     {
       "id": "m127",
@@ -664,7 +664,7 @@
     {
       "id": "m133",
       "age_days": 90,
-      "text": "Sample packs live on nas01 under /mnt/data01/music/samples."
+      "text": "Sample packs live on nas01 under /mnt/media01/music/samples."
     },
     {
       "id": "m134",
@@ -724,7 +724,7 @@
     {
       "id": "m145",
       "age_days": 16,
-      "text": "Homelab secrets live in homelab/vault/secrets.yaml, encrypted with ansible-vault."
+      "text": "Homelab secrets live in infra/vault/secrets.yaml, encrypted with ansible-vault."
     },
     {
       "id": "m146",
@@ -734,7 +734,7 @@
     {
       "id": "m147",
       "age_days": 48,
-      "text": "Tdarr's database lives on node006 local NVMe."
+      "text": "Tdarr's database lives on pve2 local NVMe."
     },
     {
       "id": "m148",
@@ -779,7 +779,7 @@
     {
       "id": "f156",
       "age_days": 186,
-      "text": "PR #218 removed the node005 network bond."
+      "text": "PR #218 removed the pve1 network bond."
     },
     {
       "id": "f157",
@@ -814,12 +814,12 @@
     {
       "id": "f163",
       "age_days": 45,
-      "text": "PR #239 refactored the node006 storage pool."
+      "text": "PR #239 refactored the pve2 storage pool."
     },
     {
       "id": "f164",
       "age_days": 82,
-      "text": "PR #242 documented the gh-runner image."
+      "text": "PR #242 documented the ci-runner image."
     },
     {
       "id": "f165",
@@ -829,7 +829,7 @@
     {
       "id": "f166",
       "age_days": 156,
-      "text": "PR #248 removed the nginx vhost for ocean."
+      "text": "PR #248 removed the nginx vhost for atlas."
     },
     {
       "id": "f167",
@@ -899,7 +899,7 @@
     {
       "id": "f180",
       "age_days": 274,
-      "text": "PR #290 migrated the node005 network bond."
+      "text": "PR #290 migrated the pve1 network bond."
     },
     {
       "id": "f181",
@@ -934,12 +934,12 @@
     {
       "id": "f187",
       "age_days": 133,
-      "text": "PR #311 added the node006 storage pool."
+      "text": "PR #311 added the pve2 storage pool."
     },
     {
       "id": "f188",
       "age_days": 170,
-      "text": "PR #314 reverted the gh-runner image."
+      "text": "PR #314 reverted the ci-runner image."
     },
     {
       "id": "f189",
@@ -949,7 +949,7 @@
     {
       "id": "f190",
       "age_days": 244,
-      "text": "PR #320 migrated the nginx vhost for ocean."
+      "text": "PR #320 migrated the nginx vhost for atlas."
     },
     {
       "id": "f191",
@@ -1019,7 +1019,7 @@
     {
       "id": "f204",
       "age_days": 362,
-      "text": "PR #362 documented the node005 network bond."
+      "text": "PR #362 documented the pve1 network bond."
     },
     {
       "id": "f205",
@@ -1054,12 +1054,12 @@
     {
       "id": "f211",
       "age_days": 221,
-      "text": "PR #383 bumped the node006 storage pool."
+      "text": "PR #383 bumped the pve2 storage pool."
     },
     {
       "id": "f212",
       "age_days": 258,
-      "text": "PR #386 fixed the gh-runner image."
+      "text": "PR #386 fixed the ci-runner image."
     },
     {
       "id": "f213",
@@ -1069,7 +1069,7 @@
     {
       "id": "f214",
       "age_days": 332,
-      "text": "PR #395 documented the nginx vhost for ocean."
+      "text": "PR #395 documented the nginx vhost for atlas."
     },
     {
       "id": "f215",
@@ -1139,7 +1139,7 @@
     {
       "id": "f228",
       "age_days": 50,
-      "text": "PR #440 reverted the node005 network bond."
+      "text": "PR #440 reverted the pve1 network bond."
     },
     {
       "id": "f229",
@@ -1174,12 +1174,12 @@
     {
       "id": "f235",
       "age_days": 309,
-      "text": "PR #461 pinned the node006 storage pool."
+      "text": "PR #461 pinned the pve2 storage pool."
     },
     {
       "id": "f236",
       "age_days": 346,
-      "text": "PR #464 removed the gh-runner image."
+      "text": "PR #464 removed the ci-runner image."
     },
     {
       "id": "f237",
@@ -1189,7 +1189,7 @@
     {
       "id": "f238",
       "age_days": 20,
-      "text": "PR #470 reverted the nginx vhost for ocean."
+      "text": "PR #470 reverted the nginx vhost for atlas."
     },
     {
       "id": "f239",
@@ -1259,7 +1259,7 @@
     {
       "id": "f252",
       "age_days": 138,
-      "text": "PR #512 fixed the node005 network bond."
+      "text": "PR #512 fixed the pve1 network bond."
     },
     {
       "id": "f253",
@@ -1294,12 +1294,12 @@
     {
       "id": "f259",
       "age_days": 397,
-      "text": "PR #533 retuned the node006 storage pool."
+      "text": "PR #533 retuned the pve2 storage pool."
     },
     {
       "id": "f260",
       "age_days": 34,
-      "text": "PR #536 migrated the gh-runner image."
+      "text": "PR #536 migrated the ci-runner image."
     },
     {
       "id": "f261",
@@ -1309,7 +1309,7 @@
     {
       "id": "f262",
       "age_days": 108,
-      "text": "PR #542 fixed the nginx vhost for ocean."
+      "text": "PR #542 fixed the nginx vhost for atlas."
     },
     {
       "id": "f263",
@@ -1379,7 +1379,7 @@
     {
       "id": "f276",
       "age_days": 226,
-      "text": "PR #584 removed the node005 network bond."
+      "text": "PR #584 removed the pve1 network bond."
     },
     {
       "id": "f277",
@@ -1414,12 +1414,12 @@
     {
       "id": "f283",
       "age_days": 85,
-      "text": "PR #608 refactored the node006 storage pool."
+      "text": "PR #608 refactored the pve2 storage pool."
     },
     {
       "id": "f284",
       "age_days": 122,
-      "text": "PR #611 documented the gh-runner image."
+      "text": "PR #611 documented the ci-runner image."
     },
     {
       "id": "f285",
@@ -1429,7 +1429,7 @@
     {
       "id": "f286",
       "age_days": 196,
-      "text": "PR #617 removed the nginx vhost for ocean."
+      "text": "PR #617 removed the nginx vhost for atlas."
     },
     {
       "id": "f287",
@@ -1454,7 +1454,7 @@
     {
       "id": "f291",
       "age_days": 381,
-      "text": "User's mem0 on ocean was healthy after the homelab deploy finished."
+      "text": "User's mem0 on atlas was healthy after the homelab deploy finished."
     },
     {
       "id": "f292",
@@ -1464,22 +1464,22 @@
     {
       "id": "f293",
       "age_days": 55,
-      "text": "User's Tdarr on node005 was healthy after the healthcheck was tightened."
+      "text": "User's Tdarr on pve1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f294",
       "age_days": 92,
-      "text": "User's Grafana on gh-runner-01 was healthy after a container restart."
+      "text": "User's Grafana on ci-runner-1 was healthy after a container restart."
     },
     {
       "id": "f295",
       "age_days": 129,
-      "text": "User's Prometheus on node006 was healthy after a config change was merged."
+      "text": "User's Prometheus on pve2 was healthy after a config change was merged."
     },
     {
       "id": "f296",
       "age_days": 166,
-      "text": "User's Loki on ocean was healthy after a dependency bump."
+      "text": "User's Loki on atlas was healthy after a dependency bump."
     },
     {
       "id": "f297",
@@ -1489,22 +1489,22 @@
     {
       "id": "f298",
       "age_days": 240,
-      "text": "User's Radarr on node005 was healthy after the image was rebuilt."
+      "text": "User's Radarr on pve1 was healthy after the image was rebuilt."
     },
     {
       "id": "f299",
       "age_days": 277,
-      "text": "User's Kea on gh-runner-01 was healthy after the homelab deploy finished."
+      "text": "User's Kea on ci-runner-1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f300",
       "age_days": 314,
-      "text": "User's Unbound on node006 was healthy after the CI run went green."
+      "text": "User's Unbound on pve2 was healthy after the CI run went green."
     },
     {
       "id": "f301",
       "age_days": 351,
-      "text": "User's Vaultwarden on ocean was healthy after the healthcheck was tightened."
+      "text": "User's Vaultwarden on atlas was healthy after the healthcheck was tightened."
     },
     {
       "id": "f302",
@@ -1514,22 +1514,22 @@
     {
       "id": "f303",
       "age_days": 25,
-      "text": "User's NZBGet on node005 was healthy after a config change was merged."
+      "text": "User's NZBGet on pve1 was healthy after a config change was merged."
     },
     {
       "id": "f304",
       "age_days": 62,
-      "text": "User's Prowlarr on gh-runner-01 was healthy after a dependency bump."
+      "text": "User's Prowlarr on ci-runner-1 was healthy after a dependency bump."
     },
     {
       "id": "f305",
       "age_days": 99,
-      "text": "User's mem0 on node006 was healthy after the nightly reboot."
+      "text": "User's mem0 on pve2 was healthy after the nightly reboot."
     },
     {
       "id": "f306",
       "age_days": 136,
-      "text": "User's Plex on ocean was healthy after the image was rebuilt."
+      "text": "User's Plex on atlas was healthy after the image was rebuilt."
     },
     {
       "id": "f307",
@@ -1539,22 +1539,22 @@
     {
       "id": "f308",
       "age_days": 210,
-      "text": "User's Grafana on node005 was healthy after the CI run went green."
+      "text": "User's Grafana on pve1 was healthy after the CI run went green."
     },
     {
       "id": "f309",
       "age_days": 247,
-      "text": "User's Prometheus on gh-runner-01 was healthy after the healthcheck was tightened."
+      "text": "User's Prometheus on ci-runner-1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f310",
       "age_days": 284,
-      "text": "User's Loki on node006 was healthy after a container restart."
+      "text": "User's Loki on pve2 was healthy after a container restart."
     },
     {
       "id": "f311",
       "age_days": 321,
-      "text": "User's Sonarr on ocean was healthy after a config change was merged."
+      "text": "User's Sonarr on atlas was healthy after a config change was merged."
     },
     {
       "id": "f312",
@@ -1564,22 +1564,22 @@
     {
       "id": "f313",
       "age_days": 395,
-      "text": "User's Kea on node005 was healthy after the nightly reboot."
+      "text": "User's Kea on pve1 was healthy after the nightly reboot."
     },
     {
       "id": "f314",
       "age_days": 32,
-      "text": "User's Unbound on gh-runner-01 was healthy after the image was rebuilt."
+      "text": "User's Unbound on ci-runner-1 was healthy after the image was rebuilt."
     },
     {
       "id": "f315",
       "age_days": 69,
-      "text": "User's Vaultwarden on node006 was healthy after the homelab deploy finished."
+      "text": "User's Vaultwarden on pve2 was healthy after the homelab deploy finished."
     },
     {
       "id": "f316",
       "age_days": 106,
-      "text": "User's Home Assistant on ocean was healthy after the CI run went green."
+      "text": "User's Home Assistant on atlas was healthy after the CI run went green."
     },
     {
       "id": "f317",
@@ -1589,22 +1589,22 @@
     {
       "id": "f318",
       "age_days": 180,
-      "text": "User's Prowlarr on node005 was healthy after a container restart."
+      "text": "User's Prowlarr on pve1 was healthy after a container restart."
     },
     {
       "id": "f319",
       "age_days": 217,
-      "text": "User's mem0 on gh-runner-01 was healthy after a config change was merged."
+      "text": "User's mem0 on ci-runner-1 was healthy after a config change was merged."
     },
     {
       "id": "f320",
       "age_days": 254,
-      "text": "User's Plex on node006 was healthy after a dependency bump."
+      "text": "User's Plex on pve2 was healthy after a dependency bump."
     },
     {
       "id": "f321",
       "age_days": 291,
-      "text": "User's Tdarr on ocean was healthy after the nightly reboot."
+      "text": "User's Tdarr on atlas was healthy after the nightly reboot."
     },
     {
       "id": "f322",
@@ -1614,22 +1614,22 @@
     {
       "id": "f323",
       "age_days": 365,
-      "text": "User's Prometheus on node005 was healthy after the homelab deploy finished."
+      "text": "User's Prometheus on pve1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f324",
       "age_days": 2,
-      "text": "User's Loki on gh-runner-01 was healthy after the CI run went green."
+      "text": "User's Loki on ci-runner-1 was healthy after the CI run went green."
     },
     {
       "id": "f325",
       "age_days": 39,
-      "text": "User's Sonarr on node006 was healthy after the healthcheck was tightened."
+      "text": "User's Sonarr on pve2 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f326",
       "age_days": 76,
-      "text": "User's Radarr on ocean was healthy after a container restart."
+      "text": "User's Radarr on atlas was healthy after a container restart."
     },
     {
       "id": "f327",
@@ -1639,22 +1639,22 @@
     {
       "id": "f328",
       "age_days": 150,
-      "text": "User's Unbound on node005 was healthy after a dependency bump."
+      "text": "User's Unbound on pve1 was healthy after a dependency bump."
     },
     {
       "id": "f329",
       "age_days": 187,
-      "text": "User's Vaultwarden on gh-runner-01 was healthy after the nightly reboot."
+      "text": "User's Vaultwarden on ci-runner-1 was healthy after the nightly reboot."
     },
     {
       "id": "f330",
       "age_days": 224,
-      "text": "User's Home Assistant on node006 was healthy after the image was rebuilt."
+      "text": "User's Home Assistant on pve2 was healthy after the image was rebuilt."
     },
     {
       "id": "f331",
       "age_days": 261,
-      "text": "User's NZBGet on ocean was healthy after the homelab deploy finished."
+      "text": "User's NZBGet on atlas was healthy after the homelab deploy finished."
     },
     {
       "id": "f332",
@@ -1664,22 +1664,22 @@
     {
       "id": "f333",
       "age_days": 335,
-      "text": "User's mem0 on node005 was healthy after the healthcheck was tightened."
+      "text": "User's mem0 on pve1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f334",
       "age_days": 372,
-      "text": "User's Plex on gh-runner-01 was healthy after a container restart."
+      "text": "User's Plex on ci-runner-1 was healthy after a container restart."
     },
     {
       "id": "f335",
       "age_days": 9,
-      "text": "User's Tdarr on node006 was healthy after a config change was merged."
+      "text": "User's Tdarr on pve2 was healthy after a config change was merged."
     },
     {
       "id": "f336",
       "age_days": 46,
-      "text": "User's Grafana on ocean was healthy after a dependency bump."
+      "text": "User's Grafana on atlas was healthy after a dependency bump."
     },
     {
       "id": "f337",
@@ -1689,22 +1689,22 @@
     {
       "id": "f338",
       "age_days": 120,
-      "text": "User's Loki on node005 was healthy after the image was rebuilt."
+      "text": "User's Loki on pve1 was healthy after the image was rebuilt."
     },
     {
       "id": "f339",
       "age_days": 157,
-      "text": "User's Sonarr on gh-runner-01 was healthy after the homelab deploy finished."
+      "text": "User's Sonarr on ci-runner-1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f340",
       "age_days": 194,
-      "text": "User's Radarr on node006 was healthy after the CI run went green."
+      "text": "User's Radarr on pve2 was healthy after the CI run went green."
     },
     {
       "id": "f341",
       "age_days": 231,
-      "text": "User's Kea on ocean was healthy after the healthcheck was tightened."
+      "text": "User's Kea on atlas was healthy after the healthcheck was tightened."
     },
     {
       "id": "f342",
@@ -1714,22 +1714,22 @@
     {
       "id": "f343",
       "age_days": 305,
-      "text": "User's Vaultwarden on node005 was healthy after a config change was merged."
+      "text": "User's Vaultwarden on pve1 was healthy after a config change was merged."
     },
     {
       "id": "f344",
       "age_days": 342,
-      "text": "User's Home Assistant on gh-runner-01 was healthy after a dependency bump."
+      "text": "User's Home Assistant on ci-runner-1 was healthy after a dependency bump."
     },
     {
       "id": "f345",
       "age_days": 379,
-      "text": "User's NZBGet on node006 was healthy after the nightly reboot."
+      "text": "User's NZBGet on pve2 was healthy after the nightly reboot."
     },
     {
       "id": "f346",
       "age_days": 16,
-      "text": "User's Prowlarr on ocean was healthy after the image was rebuilt."
+      "text": "User's Prowlarr on atlas was healthy after the image was rebuilt."
     },
     {
       "id": "f347",
@@ -1739,22 +1739,22 @@
     {
       "id": "f348",
       "age_days": 90,
-      "text": "User's Plex on node005 was healthy after the CI run went green."
+      "text": "User's Plex on pve1 was healthy after the CI run went green."
     },
     {
       "id": "f349",
       "age_days": 127,
-      "text": "User's Tdarr on gh-runner-01 was healthy after the healthcheck was tightened."
+      "text": "User's Tdarr on ci-runner-1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f350",
       "age_days": 164,
-      "text": "User's Grafana on node006 was healthy after a container restart."
+      "text": "User's Grafana on pve2 was healthy after a container restart."
     },
     {
       "id": "f351",
       "age_days": 201,
-      "text": "User's Prometheus on ocean was healthy after a config change was merged."
+      "text": "User's Prometheus on atlas was healthy after a config change was merged."
     },
     {
       "id": "f352",
@@ -1764,22 +1764,22 @@
     {
       "id": "f353",
       "age_days": 275,
-      "text": "User's Sonarr on node005 was healthy after the nightly reboot."
+      "text": "User's Sonarr on pve1 was healthy after the nightly reboot."
     },
     {
       "id": "f354",
       "age_days": 312,
-      "text": "User's Radarr on gh-runner-01 was healthy after the image was rebuilt."
+      "text": "User's Radarr on ci-runner-1 was healthy after the image was rebuilt."
     },
     {
       "id": "f355",
       "age_days": 349,
-      "text": "User's Kea on node006 was healthy after the homelab deploy finished."
+      "text": "User's Kea on pve2 was healthy after the homelab deploy finished."
     },
     {
       "id": "f356",
       "age_days": 386,
-      "text": "User's Unbound on ocean was healthy after the CI run went green."
+      "text": "User's Unbound on atlas was healthy after the CI run went green."
     },
     {
       "id": "f357",
@@ -1789,22 +1789,22 @@
     {
       "id": "f358",
       "age_days": 60,
-      "text": "User's Home Assistant on node005 was healthy after a container restart."
+      "text": "User's Home Assistant on pve1 was healthy after a container restart."
     },
     {
       "id": "f359",
       "age_days": 97,
-      "text": "User's NZBGet on gh-runner-01 was healthy after a config change was merged."
+      "text": "User's NZBGet on ci-runner-1 was healthy after a config change was merged."
     },
     {
       "id": "f360",
       "age_days": 134,
-      "text": "User's Prowlarr on node006 was healthy after a dependency bump."
+      "text": "User's Prowlarr on pve2 was healthy after a dependency bump."
     },
     {
       "id": "f361",
       "age_days": 171,
-      "text": "User's mem0 on ocean was healthy after the nightly reboot."
+      "text": "User's mem0 on atlas was healthy after the nightly reboot."
     },
     {
       "id": "f362",
@@ -1814,22 +1814,22 @@
     {
       "id": "f363",
       "age_days": 245,
-      "text": "User's Tdarr on node005 was healthy after the homelab deploy finished."
+      "text": "User's Tdarr on pve1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f364",
       "age_days": 282,
-      "text": "User's Grafana on gh-runner-01 was healthy after the CI run went green."
+      "text": "User's Grafana on ci-runner-1 was healthy after the CI run went green."
     },
     {
       "id": "f365",
       "age_days": 319,
-      "text": "User's Prometheus on node006 was healthy after the healthcheck was tightened."
+      "text": "User's Prometheus on pve2 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f366",
       "age_days": 356,
-      "text": "User's Loki on ocean was healthy after a container restart."
+      "text": "User's Loki on atlas was healthy after a container restart."
     },
     {
       "id": "f367",
@@ -1839,22 +1839,22 @@
     {
       "id": "f368",
       "age_days": 30,
-      "text": "User's Radarr on node005 was healthy after a dependency bump."
+      "text": "User's Radarr on pve1 was healthy after a dependency bump."
     },
     {
       "id": "f369",
       "age_days": 67,
-      "text": "User's Kea on gh-runner-01 was healthy after the nightly reboot."
+      "text": "User's Kea on ci-runner-1 was healthy after the nightly reboot."
     },
     {
       "id": "f370",
       "age_days": 104,
-      "text": "User's Unbound on node006 was healthy after the image was rebuilt."
+      "text": "User's Unbound on pve2 was healthy after the image was rebuilt."
     },
     {
       "id": "f371",
       "age_days": 141,
-      "text": "User's Vaultwarden on ocean was healthy after the homelab deploy finished."
+      "text": "User's Vaultwarden on atlas was healthy after the homelab deploy finished."
     },
     {
       "id": "f372",
@@ -1864,22 +1864,22 @@
     {
       "id": "f373",
       "age_days": 215,
-      "text": "User's NZBGet on node005 was healthy after the healthcheck was tightened."
+      "text": "User's NZBGet on pve1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f374",
       "age_days": 252,
-      "text": "User's Prowlarr on gh-runner-01 was healthy after a container restart."
+      "text": "User's Prowlarr on ci-runner-1 was healthy after a container restart."
     },
     {
       "id": "f375",
       "age_days": 289,
-      "text": "User's mem0 on node006 was healthy after a config change was merged."
+      "text": "User's mem0 on pve2 was healthy after a config change was merged."
     },
     {
       "id": "f376",
       "age_days": 326,
-      "text": "User's Plex on ocean was healthy after a dependency bump."
+      "text": "User's Plex on atlas was healthy after a dependency bump."
     },
     {
       "id": "f377",
@@ -1889,22 +1889,22 @@
     {
       "id": "f378",
       "age_days": 400,
-      "text": "User's Grafana on node005 was healthy after the image was rebuilt."
+      "text": "User's Grafana on pve1 was healthy after the image was rebuilt."
     },
     {
       "id": "f379",
       "age_days": 37,
-      "text": "User's Prometheus on gh-runner-01 was healthy after the homelab deploy finished."
+      "text": "User's Prometheus on ci-runner-1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f380",
       "age_days": 74,
-      "text": "User's Loki on node006 was healthy after the CI run went green."
+      "text": "User's Loki on pve2 was healthy after the CI run went green."
     },
     {
       "id": "f381",
       "age_days": 111,
-      "text": "User's Sonarr on ocean was healthy after the healthcheck was tightened."
+      "text": "User's Sonarr on atlas was healthy after the healthcheck was tightened."
     },
     {
       "id": "f382",
@@ -1914,22 +1914,22 @@
     {
       "id": "f383",
       "age_days": 185,
-      "text": "User's Kea on node005 was healthy after a config change was merged."
+      "text": "User's Kea on pve1 was healthy after a config change was merged."
     },
     {
       "id": "f384",
       "age_days": 222,
-      "text": "User's Unbound on gh-runner-01 was healthy after a dependency bump."
+      "text": "User's Unbound on ci-runner-1 was healthy after a dependency bump."
     },
     {
       "id": "f385",
       "age_days": 259,
-      "text": "User's Vaultwarden on node006 was healthy after the nightly reboot."
+      "text": "User's Vaultwarden on pve2 was healthy after the nightly reboot."
     },
     {
       "id": "f386",
       "age_days": 296,
-      "text": "User's Home Assistant on ocean was healthy after the image was rebuilt."
+      "text": "User's Home Assistant on atlas was healthy after the image was rebuilt."
     },
     {
       "id": "f387",
@@ -1939,22 +1939,22 @@
     {
       "id": "f388",
       "age_days": 370,
-      "text": "User's Prowlarr on node005 was healthy after the CI run went green."
+      "text": "User's Prowlarr on pve1 was healthy after the CI run went green."
     },
     {
       "id": "f389",
       "age_days": 7,
-      "text": "User's mem0 on gh-runner-01 was healthy after the healthcheck was tightened."
+      "text": "User's mem0 on ci-runner-1 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f390",
       "age_days": 44,
-      "text": "User's Plex on node006 was healthy after a container restart."
+      "text": "User's Plex on pve2 was healthy after a container restart."
     },
     {
       "id": "f391",
       "age_days": 81,
-      "text": "User's Tdarr on ocean was healthy after a config change was merged."
+      "text": "User's Tdarr on atlas was healthy after a config change was merged."
     },
     {
       "id": "f392",
@@ -1964,22 +1964,22 @@
     {
       "id": "f393",
       "age_days": 155,
-      "text": "User's Prometheus on node005 was healthy after the nightly reboot."
+      "text": "User's Prometheus on pve1 was healthy after the nightly reboot."
     },
     {
       "id": "f394",
       "age_days": 192,
-      "text": "User's Loki on gh-runner-01 was healthy after the image was rebuilt."
+      "text": "User's Loki on ci-runner-1 was healthy after the image was rebuilt."
     },
     {
       "id": "f395",
       "age_days": 229,
-      "text": "User's Sonarr on node006 was healthy after the homelab deploy finished."
+      "text": "User's Sonarr on pve2 was healthy after the homelab deploy finished."
     },
     {
       "id": "f396",
       "age_days": 266,
-      "text": "User's Radarr on ocean was healthy after the CI run went green."
+      "text": "User's Radarr on atlas was healthy after the CI run went green."
     },
     {
       "id": "f397",
@@ -1989,22 +1989,22 @@
     {
       "id": "f398",
       "age_days": 340,
-      "text": "User's Unbound on node005 was healthy after a container restart."
+      "text": "User's Unbound on pve1 was healthy after a container restart."
     },
     {
       "id": "f399",
       "age_days": 377,
-      "text": "User's Vaultwarden on gh-runner-01 was healthy after a config change was merged."
+      "text": "User's Vaultwarden on ci-runner-1 was healthy after a config change was merged."
     },
     {
       "id": "f400",
       "age_days": 14,
-      "text": "User's Home Assistant on node006 was healthy after a dependency bump."
+      "text": "User's Home Assistant on pve2 was healthy after a dependency bump."
     },
     {
       "id": "f401",
       "age_days": 51,
-      "text": "User's NZBGet on ocean was healthy after the nightly reboot."
+      "text": "User's NZBGet on atlas was healthy after the nightly reboot."
     },
     {
       "id": "f402",
@@ -2014,22 +2014,22 @@
     {
       "id": "f403",
       "age_days": 125,
-      "text": "User's mem0 on node005 was healthy after the homelab deploy finished."
+      "text": "User's mem0 on pve1 was healthy after the homelab deploy finished."
     },
     {
       "id": "f404",
       "age_days": 162,
-      "text": "User's Plex on gh-runner-01 was healthy after the CI run went green."
+      "text": "User's Plex on ci-runner-1 was healthy after the CI run went green."
     },
     {
       "id": "f405",
       "age_days": 199,
-      "text": "User's Tdarr on node006 was healthy after the healthcheck was tightened."
+      "text": "User's Tdarr on pve2 was healthy after the healthcheck was tightened."
     },
     {
       "id": "f406",
       "age_days": 236,
-      "text": "User's Grafana on ocean was healthy after a container restart."
+      "text": "User's Grafana on atlas was healthy after a container restart."
     },
     {
       "id": "f407",
@@ -2039,17 +2039,17 @@
     {
       "id": "f408",
       "age_days": 310,
-      "text": "User's Loki on node005 was healthy after a dependency bump."
+      "text": "User's Loki on pve1 was healthy after a dependency bump."
     },
     {
       "id": "f409",
       "age_days": 347,
-      "text": "User's Sonarr on gh-runner-01 was healthy after the nightly reboot."
+      "text": "User's Sonarr on ci-runner-1 was healthy after the nightly reboot."
     },
     {
       "id": "f410",
       "age_days": 384,
-      "text": "User's Radarr on node006 was healthy after the image was rebuilt."
+      "text": "User's Radarr on pve2 was healthy after the image was rebuilt."
     },
     {
       "id": "f411",
@@ -2064,12 +2064,12 @@
     {
       "id": "f413",
       "age_days": 95,
-      "text": "User asked whether to move Grafana to node006."
+      "text": "User asked whether to move Grafana to pve2."
     },
     {
       "id": "f414",
       "age_days": 132,
-      "text": "User was told if it made sense to move Grafana to node006 depends on the setup."
+      "text": "User was told if it made sense to move Grafana to pve2 depends on the setup."
     },
     {
       "id": "f415",
@@ -2313,7 +2313,7 @@
     },
     {
       "id": "q02",
-      "text": "how much RAM does node006 have",
+      "text": "how much RAM does pve2 have",
       "gold": [
         "m002"
       ]
@@ -2327,7 +2327,7 @@
     },
     {
       "id": "q04",
-      "text": "which drives are failing in data01",
+      "text": "which drives are failing in media01",
       "gold": [
         "m004"
       ]
@@ -2569,7 +2569,7 @@
     },
     {
       "id": "q38",
-      "text": "what Proxmox version does node006 run",
+      "text": "what Proxmox version does pve2 run",
       "gold": [
         "m107"
       ]
@@ -2656,7 +2656,7 @@
     },
     {
       "id": "q50",
-      "text": "why did node005 crash",
+      "text": "why did pve1 crash",
       "gold": [
         "m025"
       ]
@@ -2880,8 +2880,8 @@
   "add_probes": [
     "Ziggy knocked the MPC One off the desk again, but it still works.",
     "The Kafka rebalance on Thursday took forty minutes because Cruise Control picked a big plan.",
-    "I swapped sdh in the data01 pool and the resilver is running.",
-    "Grafana on ocean now shows the Tdarr queue length.",
+    "I swapped sdh in the media01 pool and the resilver is running.",
+    "Grafana on atlas now shows the Tdarr queue length.",
     "Pepper's next thyroid blood test is in six weeks."
   ]
 }

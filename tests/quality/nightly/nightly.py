@@ -22,7 +22,7 @@ CUTOFF = 10
 JOB = "mem0_locomo_nightly"
 
 # How long one answer or one verdict may take. The harness allows 120s and has
-# no flag for it, which was fine while ocean ran a model that answered in
+# no flag for it, which was fine while the judge was a model that answered in
 # seconds. Since 2026-11-12 it runs a dense 27B that decodes at about 6 tokens
 # per second and thinks before it answers, so most generations ran past 120s,
 # each was retried five times, and the run died at the job limit having scored a

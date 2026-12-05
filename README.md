@@ -46,11 +46,11 @@ The REST server image builds from this repository's own `mem0/` package. Upstrea
 
 Auth config (`JWT_SECRET`, `ADMIN_API_KEY`, `AUTH_DISABLED`) is read per request rather than frozen at import, so a reconfigure changes the auth posture without a restart.
 
-On merge to main, `.github/workflows/build-and-push.yaml` builds the image, starts it against a real pgvector and reads a memory back out before anything is pushed to `ghcr.io/bluefishforsale/mem0-api-server`. My homelab's deploy poller sees that build job succeed and deploys the commit. The smoke test is there because `docker build` happily exits 0 on an image that can't start, and the homelab deploy halts on an unhealthy service rather than rolling back.
+On merge to main, `.github/workflows/build-and-push.yaml` builds the image, starts it against a real pgvector and reads a memory back out before anything is pushed to `ghcr.io/bluefishforsale/mem0-api-server`, and a successful build is what gets deployed. The smoke test is there because `docker build` happily exits 0 on an image that can't start, and the deploy halts on an unhealthy service rather than rolling back.
 
 ## Measuring quality, not vibes
 
-`tests/quality/` is a retrieval regression gate: a synthetic homelab corpus of 460 memories and 73 labelled queries (10 with no right answer) run through the real `search()` and `add()` paths on pgvector, with frozen embeddings and a stub LLM. It checks recall@5, MRR, nDCG@10, returned-context tokens and extraction-prompt tokens against a committed baseline. Runs are bit-for-bit deterministic, so the tolerances are tight enough that reintroducing the old scoring bugs fails CI.
+`tests/quality/` is a retrieval regression gate: a synthetic corpus of 460 memories and 73 labelled queries (10 with no right answer) run through the real `search()` and `add()` paths on pgvector, with frozen embeddings and a stub LLM. It checks recall@5, MRR, nDCG@10, returned-context tokens and extraction-prompt tokens against a committed baseline. Runs are bit-for-bit deterministic, so the tolerances are tight enough that reintroducing the old scoring bugs fails CI.
 
 `tests/quality/nightly/` is the end-to-end view: a throwaway compose stack shaped like production that runs LOCOMO from the pinned `evaluation/` submodule and pushes graded score, per-category accuracy, memory counts and returned tokens to a Pushgateway, so quality shows up as a trend line instead of a feeling.
 

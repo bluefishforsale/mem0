@@ -235,7 +235,7 @@ class TestKeywordOnlyCandidates:
 
         Regression: renormalizing over the non-semantic weights scored the
         unmeasured semantic signal as if it matched the candidate's others, so
-        on ocean a keyword-only row tying a pool hit on BM25 and entities
+        in production a keyword-only row tying a pool hit on BM25 and entities
         outranked it despite a measured cosine of 0.69 on the pool side.
         """
         results = [

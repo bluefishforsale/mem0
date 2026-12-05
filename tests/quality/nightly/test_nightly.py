@@ -36,7 +36,7 @@ def nightly(monkeypatch):
 
 
 def test_harness_default_timeout_outlasts_a_slow_local_judge(nightly):
-    # 2026-11-12: ocean moved to a dense 27B that decodes at about 6 tokens per second and thinks first.
+    # 2026-11-12: the judge moved to a dense 27B that decodes at about 6 tokens per second and thinks first.
     # The harness's 120s default expired on most answers, each retried five times, and four nightly runs
     # in a row died at the six hour job limit having scored a third of the questions.
     nightly.give_the_judge_time()
