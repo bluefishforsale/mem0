@@ -16,6 +16,12 @@ name: CI Gate
 # triggers; only their pull_request triggers moved here. To wire in a new
 # package: add a filter under the `changes` job, a call job that `uses:` the
 # package workflow, and list the call job in the gate's `needs`.
+#
+# NOTE: this fork runs with an Actions allowlist and SHA pinning required, so
+# the gate only calls package workflows that need nothing beyond GitHub-owned
+# actions. The TypeScript, Node and plugin pipelines (pnpm, Bun, Codecov) were
+# dropped; wiring one back in means pinning it and allowing its actions first,
+# or every PR touching that package fails at startup.
 
 on:
   pull_request:
@@ -34,22 +40,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       python_sdk: ${{ steps.filter.outputs.python_sdk }}
-      ts_sdk: ${{ steps.filter.outputs.ts_sdk }}
       cli_python: ${{ steps.filter.outputs.cli_python }}
-      cli_node: ${{ steps.filter.outputs.cli_node }}
-      openclaw: ${{ steps.filter.outputs.openclaw }}
       agent_plugins_python: ${{ steps.filter.outputs.agent_plugins_python }}
-      agent_plugins_typescript: ${{ steps.filter.outputs.agent_plugins_typescript }}
-      opencode_plugin: ${{ steps.filter.outputs.opencode_plugin }}
-      pi_agent_plugin: ${{ steps.filter.outputs.pi_agent_plugin }}
-      deepseek_plugin: ${{ steps.filter.outputs.deepseek_plugin }}
-      n8n_nodes_mem0: ${{ steps.filter.outputs.n8n_nodes_mem0 }}
-      zapier_mem0: ${{ steps.filter.outputs.zapier_mem0 }}
       mem0_strands: ${{ steps.filter.outputs.mem0_strands }}
       docs_llms_txt: ${{ steps.filter.outputs.docs_llms_txt }}
       github_scripts: ${{ steps.filter.outputs.github_scripts }}
     steps:
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter
         with:
           # Each filter mirrors the package workflow's old pull_request
@@ -62,22 +59,9 @@ jobs:
               - 'pyproject.toml'
               - '.github/workflows/ci.yml'
               - '.github/workflows/ci-gate.yml'
-            ts_sdk:
-              - 'mem0-ts/**'
-              - '.github/workflows/ts-sdk-ci.yml'
-              - '.github/workflows/ci-gate.yml'
             cli_python:
               - 'cli/python/**'
               - '.github/workflows/cli-python-ci.yml'
-              - '.github/workflows/ci-gate.yml'
-            cli_node:
-              - 'cli/node/**'
-              - '.github/workflows/cli-node-ci.yml'
-              - '.github/workflows/ci-gate.yml'
-            openclaw:
-              - 'integrations/openclaw/**'
-              - 'integrations/agent-plugin-core/typescript/**'
-              - '.github/workflows/openclaw-checks.yml'
               - '.github/workflows/ci-gate.yml'
             agent_plugins_python:
               - 'integrations/agent-plugin-core/**'
@@ -95,32 +79,6 @@ jobs:
               - '.cursor-plugin/marketplace.json'
               - '.kimi-plugin/marketplace.json'
               - '.github/workflows/agent-plugins-python-checks.yml'
-              - '.github/workflows/ci-gate.yml'
-            agent_plugins_typescript:
-              - 'integrations/agent-plugin-core/typescript/**'
-              - '.github/workflows/agent-plugins-typescript-checks.yml'
-              - '.github/workflows/ci-gate.yml'
-            opencode_plugin:
-              - 'integrations/opencode-plugin/**'
-              - 'integrations/agent-plugin-core/typescript/**'
-              - '.github/workflows/opencode-plugin-checks.yml'
-              - '.github/workflows/ci-gate.yml'
-            pi_agent_plugin:
-              - 'integrations/pi-agent-plugin/**'
-              - 'integrations/agent-plugin-core/typescript/**'
-              - '.github/workflows/pi-agent-plugin-checks.yml'
-              - '.github/workflows/ci-gate.yml'
-            deepseek_plugin:
-              - 'integrations/deepseek-plugin/**'
-              - 'integrations/agent-plugin-core/typescript/**'
-              - '.github/workflows/deepseek-plugin-checks.yml'
-              - '.github/workflows/ci-gate.yml'
-            n8n_nodes_mem0:
-              - 'integrations/n8n-nodes-mem0/**'
-              - '.github/workflows/n8n-nodes-mem0-checks.yml'
-            zapier_mem0:
-              - 'integrations/zapier-mem0/**'
-              - '.github/workflows/zapier-mem0-checks.yml'
               - '.github/workflows/ci-gate.yml'
             mem0_strands:
               - 'integrations/mem0-strands/**'
@@ -146,35 +104,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.python_sdk == 'true'
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
-
-  ts-sdk:
-    name: TypeScript SDK
-    needs: changes
-    if: needs.changes.outputs.ts_sdk == 'true'
-    uses: ./.github/workflows/ts-sdk-ci.yml
-    secrets: inherit
 
   cli-python:
     name: Python CLI
     needs: changes
     if: needs.changes.outputs.cli_python == 'true'
     uses: ./.github/workflows/cli-python-ci.yml
-    secrets: inherit
-
-  cli-node:
-    name: Node CLI
-    needs: changes
-    if: needs.changes.outputs.cli_node == 'true'
-    uses: ./.github/workflows/cli-node-ci.yml
-    secrets: inherit
-
-  openclaw:
-    name: OpenClaw
-    needs: changes
-    if: needs.changes.outputs.openclaw == 'true'
-    uses: ./.github/workflows/openclaw-checks.yml
-    secrets: inherit
 
   agent-plugins-python:
     name: Agent Plugins Python
@@ -182,59 +117,17 @@ jobs:
     if: needs.changes.outputs.agent_plugins_python == 'true'
     uses: ./.github/workflows/agent-plugins-python-checks.yml
 
-  agent-plugins-typescript:
-    name: Agent Plugins TypeScript
-    needs: changes
-    if: needs.changes.outputs.agent_plugins_typescript == 'true'
-    uses: ./.github/workflows/agent-plugins-typescript-checks.yml
-    secrets: inherit
-
-  opencode-plugin:
-    name: OpenCode Plugin
-    needs: changes
-    if: needs.changes.outputs.opencode_plugin == 'true'
-    uses: ./.github/workflows/opencode-plugin-checks.yml
-    secrets: inherit
-
-  pi-agent-plugin:
-    name: Pi Agent Plugin
-    needs: changes
-    if: needs.changes.outputs.pi_agent_plugin == 'true'
-    uses: ./.github/workflows/pi-agent-plugin-checks.yml
-    secrets: inherit
-
-  deepseek-plugin:
-    name: DeepSeek Harness Plugin
-    needs: changes
-    if: needs.changes.outputs.deepseek_plugin == 'true'
-    uses: ./.github/workflows/deepseek-plugin-checks.yml
-    secrets: inherit
-
-  n8n-nodes-mem0:
-    name: n8n Node
-    needs: changes
-    if: needs.changes.outputs.n8n_nodes_mem0 == 'true'
-    uses: ./.github/workflows/n8n-nodes-mem0-checks.yml
-  zapier-mem0:
-    name: Zapier App
-    needs: changes
-    if: needs.changes.outputs.zapier_mem0 == 'true'
-    uses: ./.github/workflows/zapier-mem0-checks.yml
-    secrets: inherit
-
   mem0-strands:
     name: mem0-strands
     needs: changes
     if: needs.changes.outputs.mem0_strands == 'true'
     uses: ./.github/workflows/mem0-strands-checks.yml
-    secrets: inherit
 
   docs-llms-txt:
     name: docs llms.txt
     needs: changes
     if: needs.changes.outputs.docs_llms_txt == 'true'
     uses: ./.github/workflows/docs-llms-txt-check.yml
-    secrets: inherit
 
   github-scripts:
     name: GitHub Scripts
@@ -242,8 +135,8 @@ jobs:
     if: needs.changes.outputs.github_scripts == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
       - name: Run .github/scripts tests
@@ -259,17 +152,8 @@ jobs:
     needs:
       - changes
       - python-sdk
-      - ts-sdk
       - cli-python
-      - cli-node
-      - openclaw
       - agent-plugins-python
-      - agent-plugins-typescript
-      - opencode-plugin
-      - pi-agent-plugin
-      - deepseek-plugin
-      - n8n-nodes-mem0
-      - zapier-mem0
       - mem0-strands
       - docs-llms-txt
       - github-scripts
