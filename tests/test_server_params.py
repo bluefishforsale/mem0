@@ -798,3 +798,95 @@ class TestWriteHandlerErrorMapping:
             "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
         })
         assert resp.status_code == 502
+
+    def test_add_quota_exhausted_returns_distinct_code(self, client, mock_memory):
+        import httpx
+        import openai
+
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(
+            429,
+            json={"error": {"message": "You exceeded your current quota", "code": "insufficient_quota"}},
+            request=request,
+        )
+        exc = openai.RateLimitError(
+            "Error code: 429 - insufficient_quota",
+            response=response,
+            body={"error": {"message": "You exceeded your current quota", "code": "insufficient_quota"}},
+        )
+        mock_memory.add.side_effect = exc
+        resp = client.post("/memories", json={
+            "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
+        })
+        assert resp.status_code == 502
+        assert resp.json()["code"] == "provider_quota_exhausted"
+
+    def test_add_no_credits_429_returns_quota_exhausted_code(self, client, mock_memory):
+        import httpx
+        import openai
+
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(
+            429,
+            json={"error": {"message": "You have no credits remaining"}},
+            request=request,
+        )
+        exc = openai.RateLimitError(
+            "Error code: 429 - You have no credits remaining",
+            response=response,
+            body={"error": {"message": "You have no credits remaining"}},
+        )
+        mock_memory.add.side_effect = exc
+        resp = client.post("/memories", json={
+            "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
+        })
+        assert resp.status_code == 502
+        assert resp.json()["code"] == "provider_quota_exhausted"
+
+    def test_add_wrapped_llm_error_quota_exhausted_returns_quota_code(self, client, mock_memory):
+        import httpx
+        import openai
+
+        from mem0.exceptions import LLMError
+
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(
+            429,
+            json={"error": {"message": "You have no credits remaining"}},
+            request=request,
+        )
+        cause = openai.RateLimitError(
+            "Error code: 429 - You have no credits remaining",
+            response=response,
+            body={"error": {"message": "You have no credits remaining"}},
+        )
+        wrapped = LLMError("LLM extraction failed")
+        wrapped.__cause__ = cause
+        mock_memory.add.side_effect = wrapped
+        resp = client.post("/memories", json={
+            "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
+        })
+        assert resp.status_code == 502
+        assert resp.json()["code"] == "provider_quota_exhausted"
+
+    def test_add_transient_rate_limit_stays_provider_rate_limited(self, client, mock_memory):
+        import httpx
+        import openai
+
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(
+            429,
+            json={"error": {"message": "Rate limit reached for requests", "code": "rate_limit_exceeded"}},
+            request=request,
+        )
+        exc = openai.RateLimitError(
+            "Error code: 429 - Rate limit reached for requests",
+            response=response,
+            body={"error": {"message": "Rate limit reached for requests", "code": "rate_limit_exceeded"}},
+        )
+        mock_memory.add.side_effect = exc
+        resp = client.post("/memories", json={
+            "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
+        })
+        assert resp.status_code == 502
+        assert resp.json()["code"] == "provider_rate_limited"
