@@ -5,6 +5,8 @@ tests/quality/ cannot see without a real LLM, still get a trend line and an
 alert. Pushes to a Prometheus Pushgateway when PUSHGATEWAY_URL is set.
 """
 
+import asyncio
+import contextvars
 import inspect
 import json
 import os
@@ -21,7 +23,9 @@ OUT = Path("/out")
 CUTOFF = 10
 JOB = "mem0_locomo_nightly"
 EXTRACTION_ERRORS_FILE = "extraction_errors.json"
-MAX_EXTRACTION_FAILURES = 5
+# A chunk the provider never extracted is a conversation scored on part of
+# itself, so one is enough to make the score meaningless.
+MAX_EXTRACTION_FAILURES = 0
 
 # Server-side codes from server/errors.py that will not recover on retry.
 NON_RETRYABLE_SERVER_CODES = frozenset({"provider_auth_failed", "provider_quota_exhausted"})
@@ -36,7 +40,7 @@ GENERATION_TIMEOUT_SECONDS = 900
 
 
 class FatalProviderError(RuntimeError):
-    """Non-retryable provider error or extraction failure limit reached."""
+    """Non-retryable provider error, extraction failure limit reached, or an item left without a model answer."""
 
 
 class _StopRetrying(BaseException):
@@ -52,6 +56,7 @@ class RunGuard:
     def __init__(self, max_extraction_failures: int = MAX_EXTRACTION_FAILURES):
         self.max_extraction_failures = max_extraction_failures
         self.extraction_errors = 0
+        self.answer_errors = 0
         self.fatal_error: FatalProviderError | None = None
 
     def check_aborted(self) -> None:
@@ -74,6 +79,14 @@ class RunGuard:
                     f"(limit {self.max_extraction_failures}); aborting run"
                 )
             )
+
+    def record_answer_failure(self, call: str, model: str) -> None:
+        # The harness judges a blank answer WRONG and a blank verdict WRONG, so
+        # one item lost to the provider already skews the score with no trace.
+        self.answer_errors += 1
+        raise self.abort(
+            FatalProviderError(f"{call} for {model} got no model answer after provider errors; aborting run")
+        )
 
 
 def _body_indicates_quota_exhausted(text: str) -> bool:
@@ -132,16 +145,36 @@ def give_the_judge_time():
     llm_client.LLMClient.__init__ = patient
 
 
+# How the latest provider call inside one generate/generate_structured ended.
+# The value is a dict, not a flag, because before Python 3.12 asyncio.wait_for
+# runs the call in a task with a copied context: rebinding the var there would
+# not reach the caller, mutating the shared dict does.
+_last_call = contextvars.ContextVar("nightly_last_call", default=None)
+
+
+def _note_call(failed: bool) -> None:
+    outcome = _last_call.get()
+    if outcome is not None:
+        outcome["failed"] = failed
+
+
 def _wrap_create(create_fn):
     async def checked_create(*args, **kwargs):
         try:
-            return await create_fn(*args, **kwargs)
+            resp = await create_fn(*args, **kwargs)
+        except asyncio.CancelledError:
+            # The harness's asyncio.wait_for timeout lands here as a cancellation.
+            _note_call(failed=True)
+            raise
         except Exception as exc:
+            _note_call(failed=True)
             if is_fatal_provider_error(exc):
                 err = FatalProviderError(f"Non-retryable provider error: {exc}")
                 err.__cause__ = exc
                 raise _StopRetrying(err)
             raise
+        _note_call(failed=False)
+        return resp
 
     return checked_create
 
@@ -182,10 +215,20 @@ def guard_llm_client(guard: RunGuard | None = None) -> RunGuard:
     def _wrap_call(fn):
         async def wrapper(self, *args, **kwargs):
             guard.check_aborted()
+            outcome = {"failed": False}
+            token = _last_call.set(outcome)
             try:
-                return await fn(self, *args, **kwargs)
+                result = await fn(self, *args, **kwargs)
             except _StopRetrying as stop:
                 raise guard.abort(stop.error) from stop.error.__cause__
+            finally:
+                _last_call.reset(token)
+            # The harness returns "" or {} or None once its retries run out.
+            # Empty after a final attempt that failed means the provider, not
+            # the model, left this item without an answer.
+            if outcome["failed"] and not result:
+                guard.record_answer_failure(fn.__name__, getattr(self, "model", "?"))
+            return result
 
         return wrapper
 
