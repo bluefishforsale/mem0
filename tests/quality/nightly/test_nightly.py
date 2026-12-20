@@ -529,3 +529,145 @@ def test_healthy_exposition_includes_extraction_errors(nightly, monkeypatch):
     )
     assert "mem0_locomo_extraction_errors 0" in body
     assert "mem0_locomo_last_success_timestamp_seconds " in body
+
+
+def _always(status, body):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status, json=body)
+
+    return handler, calls
+
+
+def test_one_lost_extraction_chunk_aborts_by_default(nightly):
+    # A run that lost even one chunk to the provider scores a conversation it never fully read.
+    session = _FakeSession(
+        lambda _n, _url, _payload: _FakeHTTPResponse(502, {"code": "provider_unavailable", "detail": "down"})
+    )
+    guard = nightly.RunGuard()
+    nightly.guard_mem0_client(guard)
+    client = mem0_client(max_retries=2, retry_delay=0.0, session=session)
+
+    with pytest.raises(nightly.FatalProviderError, match="Extraction failed"):
+        asyncio.run(client.add([{"role": "user", "content": "hi"}], user_id="locomo_0"))
+
+    assert session.calls == 2
+
+
+def test_an_answer_lost_to_transient_provider_errors_aborts_the_run(nightly):
+    # 2026-12-19: blank answers from a starved provider were judged WRONG and posted as a quality drop.
+    handler, calls = _always(500, {"error": {"message": "upstream exploded"}})
+    guard = nightly.RunGuard()
+    nightly.guard_llm_client(guard)
+    client = harness_client(model="answerer", max_retries=3, client=_mock_openai_client(handler))
+
+    with pytest.raises(nightly.FatalProviderError, match="no model answer"):
+        asyncio.run(client.generate(system="", user="answer this"))
+
+    assert len(calls) == 3  # transient errors keep their bounded retries
+    assert guard.answer_errors == 1
+
+
+def test_a_verdict_lost_to_transient_provider_errors_aborts_the_run(nightly):
+    handler, calls = _always(503, {"error": {"message": "overloaded"}})
+    guard = nightly.RunGuard()
+    nightly.guard_llm_client(guard)
+    client = harness_client(model="judge", max_retries=2, client=_mock_openai_client(handler))
+
+    with pytest.raises(nightly.FatalProviderError, match="no model answer"):
+        asyncio.run(client.generate_structured(system="", user="judge this"))
+
+    assert len(calls) == 2
+    assert guard.answer_errors == 1
+
+
+def test_a_provider_error_followed_by_an_answer_is_not_counted(nightly):
+    attempts = 0
+
+    def handler(request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(500, json={"error": {"message": "blip"}})
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-1",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "answerer",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+            },
+        )
+
+    guard = nightly.RunGuard()
+    nightly.guard_llm_client(guard)
+    client = harness_client(model="answerer", max_retries=3, client=_mock_openai_client(handler))
+
+    assert asyncio.run(client.generate(system="", user="answer this")) == "ok"
+    assert guard.answer_errors == 0
+
+
+def test_an_empty_answer_with_no_provider_error_is_left_to_the_judge(nightly):
+    # The model answering nothing is a quality result, not an outage.
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-1",
+                "object": "chat.completion",
+                "created": 1,
+                "model": "answerer",
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": ""}, "finish_reason": "stop"}],
+            },
+        )
+
+    guard = nightly.RunGuard()
+    nightly.guard_llm_client(guard)
+    client = harness_client(model="answerer", max_retries=3, client=_mock_openai_client(handler))
+
+    assert asyncio.run(client.generate(system="", user="answer this")) == ""
+    assert guard.answer_errors == 0
+
+
+def test_nightly_run_with_a_lost_answer_exits_nonzero_and_posts_no_score(nightly, monkeypatch, tmp_path):
+    monkeypatch.setattr(nightly, "OUT", tmp_path)
+    monkeypatch.setenv("CONVERSATIONS", "0")
+    monkeypatch.setenv("JUDGE_MODEL", "judge")
+    monkeypatch.setenv("PUSHGATEWAY_URL", "http://pushgateway.test")
+
+    handler, calls = _always(500, {"error": {"message": "upstream exploded"}})
+    pushed_puts = []
+
+    class _OK:
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(nightly.requests, "put", lambda url, data, timeout: (pushed_puts.append((url, data)), _OK())[1])
+    monkeypatch.setattr(nightly.requests, "post", lambda url, data, timeout: _OK())
+
+    def fake_run_module(mod_name, run_name=None):
+        client = harness_client(model="answerer", max_retries=2, client=_mock_openai_client(handler))
+        asyncio.run(client.generate(system="", user="answer this"))
+
+    monkeypatch.setattr(nightly.runpy, "run_module", fake_run_module)
+
+    def run_in_process(cmd, check=False):
+        idx = cmd.index("--harness")
+        try:
+            nightly.run_harness(cmd[idx + 1 :])
+        except SystemExit as exc:
+            if check and exc.code:
+                raise subprocess.CalledProcessError(exc.code, cmd) from exc
+
+    monkeypatch.setattr(nightly.subprocess, "run", run_in_process)
+
+    with pytest.raises(SystemExit) as exc:
+        nightly.main()
+
+    assert exc.value.code != 0
+    assert len(calls) == 2
+    assert not (tmp_path / "metrics.json").exists()
+    assert pushed_puts == []
