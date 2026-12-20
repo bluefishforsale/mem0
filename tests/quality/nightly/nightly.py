@@ -20,6 +20,11 @@ import requests
 OUT = Path("/out")
 CUTOFF = 10
 JOB = "mem0_locomo_nightly"
+EXTRACTION_ERRORS_FILE = "extraction_errors.json"
+MAX_EXTRACTION_FAILURES = 5
+
+# Server-side codes from server/errors.py that will not recover on retry.
+NON_RETRYABLE_SERVER_CODES = frozenset({"provider_auth_failed", "provider_quota_exhausted"})
 
 # How long one answer or one verdict may take. The harness allows 120s and has
 # no flag for it, which was fine while the judge was a model that answered in
@@ -28,6 +33,85 @@ JOB = "mem0_locomo_nightly"
 # each was retried five times, and the run died at the job limit having scored a
 # third of the questions. 900s is room for a few thousand tokens at that speed.
 GENERATION_TIMEOUT_SECONDS = 900
+
+
+class FatalProviderError(RuntimeError):
+    """Non-retryable provider error or extraction failure limit reached."""
+
+
+class _StopRetrying(BaseException):
+    """Unwinds the submodule's `except Exception:` retry loop without duplicating its body."""
+
+    def __init__(self, error: FatalProviderError):
+        self.error = error
+
+
+class RunGuard:
+    """Shared failure state across concurrent harness tasks in one run."""
+
+    def __init__(self, max_extraction_failures: int = MAX_EXTRACTION_FAILURES):
+        self.max_extraction_failures = max_extraction_failures
+        self.extraction_errors = 0
+        self.fatal_error: FatalProviderError | None = None
+
+    def check_aborted(self) -> None:
+        if self.fatal_error is not None:
+            raise self.fatal_error
+
+    def abort(self, error: FatalProviderError, *, extraction: bool = False) -> FatalProviderError:
+        if extraction:
+            self.extraction_errors += 1
+        if self.fatal_error is None:
+            self.fatal_error = error
+        return self.fatal_error
+
+    def record_extraction_failure(self) -> None:
+        self.extraction_errors += 1
+        if self.extraction_errors > self.max_extraction_failures:
+            raise self.abort(
+                FatalProviderError(
+                    f"Extraction failed {self.extraction_errors} times "
+                    f"(limit {self.max_extraction_failures}); aborting run"
+                )
+            )
+
+
+def _body_indicates_quota_exhausted(text: str) -> bool:
+    lowered = text.lower()
+    return "insufficient_quota" in lowered or "no credits" in lowered
+
+
+def is_fatal_provider_error(exc: BaseException) -> bool:
+    name = type(exc).__name__
+    status = getattr(exc, "status_code", getattr(exc, "status", None))
+    if name in ("AuthenticationError", "PermissionDeniedError") or status in (401, 403):
+        return True
+    if name == "RateLimitError" or status == 429:
+        code = getattr(exc, "code", None)
+        if isinstance(code, str) and code.lower() == "insufficient_quota":
+            return True
+        body = getattr(exc, "body", None)
+        return _body_indicates_quota_exhausted(f"{exc} {body or ''}")
+    return False
+
+
+def fatal_http_error(status: int, body: str) -> str | None:
+    if status in (401, 403):
+        return f"Provider authentication failed (HTTP {status})"
+    if status < 400:
+        return None
+    try:
+        parsed = json.loads(body)
+    except (TypeError, ValueError):
+        parsed = None
+    if isinstance(parsed, dict):
+        code = parsed.get("code")
+        if code in NON_RETRYABLE_SERVER_CODES:
+            detail = parsed.get("detail") or code
+            return f"Non-retryable upstream error ({code}): {detail}"
+    if _body_indicates_quota_exhausted(body):
+        return f"Provider quota or credits exhausted (HTTP {status})"
+    return None
 
 
 def give_the_judge_time():
@@ -48,12 +132,169 @@ def give_the_judge_time():
     llm_client.LLMClient.__init__ = patient
 
 
+def _wrap_create(create_fn):
+    async def checked_create(*args, **kwargs):
+        try:
+            return await create_fn(*args, **kwargs)
+        except Exception as exc:
+            if is_fatal_provider_error(exc):
+                err = FatalProviderError(f"Non-retryable provider error: {exc}")
+                err.__cause__ = exc
+                raise _StopRetrying(err)
+            raise
+
+    return checked_create
+
+
+def guard_llm_client(guard: RunGuard | None = None) -> RunGuard:
+    """Stops LLMClient on non-retryable provider errors instead of retrying and scoring blanks."""
+    from benchmarks.common import llm_client
+
+    guard = guard or RunGuard()
+    cls = llm_client.LLMClient
+    for attr in ("generate", "generate_structured"):
+        if not callable(getattr(cls, attr, None)):
+            raise RuntimeError(f"the harness's LLMClient no longer exposes {attr}")
+
+    original_init = cls.__init__
+    original_generate = cls.generate
+    original_structured = cls.generate_structured
+
+    def guarded_init(self, *args, **kwargs):
+        original_init(self, *args, **kwargs)
+        client = getattr(self, "_client", None)
+        if client is None:
+            return
+        # NOTE: LLMClient already runs its own retry loop; leaving the SDK's
+        # default max_retries=2 multiplies retries and retries 429 quota errors
+        # before our check sees them.
+        if hasattr(client, "with_options"):
+            client = client.with_options(max_retries=0)
+            self._client = client
+        chat = getattr(client, "chat", None)
+        completions = getattr(chat, "completions", None)
+        if completions is not None and callable(getattr(completions, "create", None)):
+            completions.create = _wrap_create(completions.create)
+        messages = getattr(client, "messages", None)
+        if messages is not None and callable(getattr(messages, "create", None)):
+            messages.create = _wrap_create(messages.create)
+
+    def _wrap_call(fn):
+        async def wrapper(self, *args, **kwargs):
+            guard.check_aborted()
+            try:
+                return await fn(self, *args, **kwargs)
+            except _StopRetrying as stop:
+                raise guard.abort(stop.error) from stop.error.__cause__
+
+        return wrapper
+
+    cls.__init__ = guarded_init
+    cls.generate = _wrap_call(original_generate)
+    cls.generate_structured = _wrap_call(original_structured)
+    return guard
+
+
+class _CheckedPost:
+    def __init__(self, ctx):
+        self._ctx = ctx
+
+    async def __aenter__(self):
+        resp = await self._ctx.__aenter__()
+        if resp.status >= 400:
+            body = await resp.text()
+            reason = fatal_http_error(resp.status, body)
+            if reason is not None:
+                await self._ctx.__aexit__(None, None, None)
+                raise _StopRetrying(FatalProviderError(reason))
+        return resp
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return await self._ctx.__aexit__(exc_type, exc, tb)
+
+
+def guard_mem0_client(guard: RunGuard | None = None) -> RunGuard:
+    """Fails fast on non-retryable extraction errors and caps total ingest failures."""
+    from benchmarks.common import mem0_client
+
+    guard = guard or RunGuard()
+    cls = mem0_client.Mem0Client
+    for attr in ("_get_session", "add", "search"):
+        if not callable(getattr(cls, attr, None)):
+            raise RuntimeError(f"the harness's Mem0Client no longer exposes {attr}")
+
+    original_get_session = cls._get_session
+    original_add = cls.add
+    original_search = cls.search
+
+    async def guarded_get_session(self, *args, **kwargs):
+        session = await original_get_session(self, *args, **kwargs)
+        if session is not None and not getattr(session, "_nightly_guarded", False):
+            original_post = session.post
+            session.post = lambda *a, **kw: _CheckedPost(original_post(*a, **kw))
+            session._nightly_guarded = True
+        return session
+
+    async def guarded_add(self, *args, **kwargs):
+        guard.check_aborted()
+        try:
+            result = await original_add(self, *args, **kwargs)
+        except _StopRetrying as stop:
+            raise guard.abort(stop.error, extraction=True) from stop.error.__cause__
+        if result is None:
+            guard.record_extraction_failure()
+        return result
+
+    async def guarded_search(self, *args, **kwargs):
+        guard.check_aborted()
+        try:
+            return await original_search(self, *args, **kwargs)
+        except _StopRetrying as stop:
+            raise guard.abort(stop.error) from stop.error.__cause__
+
+    cls._get_session = guarded_get_session
+    cls.add = guarded_add
+    cls.search = guarded_search
+    return guard
+
+
+def _output_dir_from_argv(argv) -> Path:
+    for i, arg in enumerate(argv):
+        if arg == "--output-dir" and i + 1 < len(argv):
+            return Path(argv[i + 1])
+        if arg.startswith("--output-dir="):
+            return Path(arg.split("=", 1)[1])
+    return OUT
+
+
+def _write_extraction_errors(out_dir: Path, count: int) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / EXTRACTION_ERRORS_FILE).write_text(json.dumps({"extraction_errors": count}) + "\n")
+
+
+def _read_extraction_errors(out_dir: Path) -> int:
+    path = out_dir / EXTRACTION_ERRORS_FILE
+    if not path.exists():
+        return 0
+    return int(json.loads(path.read_text()).get("extraction_errors", 0))
+
+
 def run_harness(argv):
-    # In this process, because the timeout is a constructor default inside the
-    # harness and the only way to reach it is to be the interpreter that imports it.
+    # In this process, because the timeout and retry loops live inside the
+    # harness and the only way to reach them is to be the interpreter that imports it.
+    guard = RunGuard(max_extraction_failures=MAX_EXTRACTION_FAILURES)
     give_the_judge_time()
+    guard_llm_client(guard)
+    guard_mem0_client(guard)
+    out_dir = _output_dir_from_argv(argv)
     sys.argv = ["benchmarks.locomo.run", *argv]
-    runpy.run_module("benchmarks.locomo.run", run_name="__main__")
+    try:
+        runpy.run_module("benchmarks.locomo.run", run_name="__main__")
+    except FatalProviderError as exc:
+        print(f"fatal: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
+    finally:
+        _write_extraction_errors(out_dir, guard.extraction_errors)
 
 
 def run_benchmark():
@@ -122,6 +363,7 @@ def exposition(metrics, duration):
     lines += [
         f"mem0_locomo_questions {metrics['questions']}",
         f"mem0_locomo_memories_extracted {metrics['memories_extracted']}",
+        f"mem0_locomo_extraction_errors {metrics.get('extraction_errors', 0)}",
         f"mem0_locomo_memory_tokens_mean {metrics['memory_tokens_mean']}",
         f"mem0_locomo_returned_tokens_mean {metrics['returned_tokens_mean']}",
         f"mem0_locomo_duration_seconds {duration}",
@@ -130,14 +372,47 @@ def exposition(metrics, duration):
     return "\n".join(lines) + "\n"
 
 
+def push_extraction_errors(gateway: str, count: int) -> None:
+    # NOTE: POST (not PUT) so Pushgateway only updates this gauge and keeps the
+    # previous run's last_success_timestamp_seconds and scores intact.
+    body = f"mem0_locomo_extraction_errors {count}\n"
+    try:
+        requests.post(f"{gateway}/metrics/job/{JOB}", data=body, timeout=30).raise_for_status()
+    except requests.RequestException as exc:
+        print(f"warning: failed to push extraction error gauge: {exc}", file=sys.stderr)
+
+
 def main():
     started = time.time()
-    run_benchmark()
+    gateway = os.environ.get("PUSHGATEWAY_URL")
+    errors_path = OUT / EXTRACTION_ERRORS_FILE
+    if errors_path.exists():
+        errors_path.unlink()
+
+    try:
+        run_benchmark()
+    except subprocess.CalledProcessError as exc:
+        errors = _read_extraction_errors(OUT)
+        if gateway and errors > 0:
+            push_extraction_errors(gateway, errors)
+        raise SystemExit(exc.returncode or 1) from exc
+
+    errors = _read_extraction_errors(OUT)
+    if errors > MAX_EXTRACTION_FAILURES:
+        if gateway:
+            push_extraction_errors(gateway, errors)
+        print(
+            f"fatal: extraction failed {errors} times (limit {MAX_EXTRACTION_FAILURES}); "
+            "skipping score and success timestamp push",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
     metrics = collect()
+    metrics["extraction_errors"] = errors
     (OUT / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
 
-    gateway = os.environ.get("PUSHGATEWAY_URL")
     if gateway:
         body = exposition(metrics, time.time() - started)
         # PUT replaces the whole group, so a category that disappears does not

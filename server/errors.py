@@ -25,6 +25,21 @@ _DB_NAMES = {"OperationalError", "DBAPIError", "DisconnectionError"}
 _VECTOR_NAMES = {"UnexpectedResponse", "ResponseHandlingException"}
 
 
+def _is_quota_error(exc: BaseException) -> bool:
+    code = getattr(exc, "code", None)
+    if isinstance(code, str) and code.lower() == "insufficient_quota":
+        return True
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict):
+            err_code = err.get("code")
+            if isinstance(err_code, str) and err_code.lower() == "insufficient_quota":
+                return True
+    text = f"{exc} {body or ''}".lower()
+    return "insufficient_quota" in text or "no credits" in text
+
+
 def _classify_one(exc: BaseException) -> tuple[str, str]:
     name = type(exc).__name__
     module = getattr(type(exc), "__module__", "") or ""
@@ -37,6 +52,12 @@ def _classify_one(exc: BaseException) -> tuple[str, str]:
             "Check your LLM provider API key on the Configuration page.",
         )
     if name in _RATE_NAMES or status == 429:
+        if _is_quota_error(exc):
+            return (
+                "provider_quota_exhausted",
+                "Provider rejected the request (quota or credits exhausted). "
+                "Check your LLM provider billing.",
+            )
         return ("provider_rate_limited", "Provider rate limit hit. Retry shortly.")
     if name in _TIMEOUT_NAMES or isinstance(exc, TimeoutError):
         return ("provider_timeout", "Provider timed out. Retry shortly.")
