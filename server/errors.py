@@ -10,10 +10,19 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 class UpstreamError(HTTPException):
-    def __init__(self, code: str, detail: str, request_id: str) -> None:
-        super().__init__(status_code=502, detail=detail)
+    def __init__(self, code: str, detail: str, request_id: str, status_code: int = 502) -> None:
+        super().__init__(status_code=status_code, detail=detail)
         self.code = code
         self.request_id = request_id
+
+
+# A refusal of this one request's content, by the provider's own filter or a
+# proxy that scans for credentials. Retrying the same request cannot succeed, so
+# it answers 424 instead of 502: a client that retries failed writes can set
+# that one aside. Matched by error code, never by status alone, because 400 and
+# 403 also mean a bad key or a malformed call that a fix and a retry do cure.
+_CONTENT_REFUSAL_CODES = {"content_filter", "content_policy_violation", "secret"}
+_CONTENT_REFUSAL_STATUS = 424
 
 
 _AUTH_NAMES = {"AuthenticationError", "PermissionDeniedError"}
@@ -40,11 +49,28 @@ def _is_quota_error(exc: BaseException) -> bool:
     return "insufficient_quota" in text or "no credits" in text
 
 
+def _error_code(exc: BaseException) -> str | None:
+    code = getattr(exc, "code", None)
+    if isinstance(code, str):
+        return code
+    body = getattr(exc, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error", body)
+        if isinstance(err, dict) and isinstance(err.get("code"), str):
+            return err["code"]
+    return None
+
+
 def _classify_one(exc: BaseException) -> tuple[str, str]:
     name = type(exc).__name__
     module = getattr(type(exc), "__module__", "") or ""
     status = getattr(exc, "status_code", None)
 
+    if status in (400, 403) and _error_code(exc) in _CONTENT_REFUSAL_CODES:
+        return (
+            "provider_refused_content",
+            "Provider refused this request's content. Retrying the same request will not succeed.",
+        )
     if name in _AUTH_NAMES or status in (401, 403):
         return (
             "provider_auth_failed",
@@ -94,7 +120,8 @@ def upstream_error() -> UpstreamError:
     code, message = _classify(exc)
     rid = request_id_var.get()
     logging.exception("Upstream provider error (code=%s)", code)
-    return UpstreamError(code=code, detail=message, request_id=rid)
+    status = _CONTENT_REFUSAL_STATUS if code == "provider_refused_content" else 502
+    return UpstreamError(code=code, detail=message, request_id=rid, status_code=status)
 
 
 async def upstream_error_handler(_: Request, exc: UpstreamError) -> JSONResponse:
