@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from mem0.exceptions import LLMError
 from mem0.exceptions import ValidationError as Mem0ValidationError
 
 pytest.importorskip("fastapi", reason="fastapi not installed")
@@ -798,6 +799,71 @@ class TestWriteHandlerErrorMapping:
             "messages": [{"role": "user", "content": "hi"}], "user_id": "u1",
         })
         assert resp.status_code == 502
+
+
+class _ProviderStatusError(Exception):
+    """Stands in for an openai.APIStatusError: a status_code plus the error object's code."""
+
+    def __init__(self, status_code, code=None):
+        super().__init__(f"Error code: {status_code}")
+        self.status_code = status_code
+        self.code = code
+        self.body = {"code": code} if code else None
+
+
+def _llm_failure(provider_exc):
+    """An add whose extraction call failed the way Memory.add reports it: LLMError chained to the provider error."""
+    try:
+        raise provider_exc
+    except Exception as e:
+        try:
+            raise LLMError(f"LLM extraction failed: {e}") from e
+        except LLMError as wrapped:
+            return wrapped
+
+
+class TestAddContentRefusal:
+    """A provider or proxy that refuses one request for its content answers 424, so a
+    client retrying failed writes can drop that one instead of retrying it forever.
+    Anything that might succeed on retry (auth, quota, outage) stays 502."""
+
+    _BODY = {"messages": [{"role": "user", "content": "hi"}], "user_id": "u1"}
+
+    @pytest.mark.parametrize("status,code", [
+        (403, "secret"),
+        (400, "content_filter"),
+        (400, "content_policy_violation"),
+    ])
+    def test_content_refusal_returns_424(self, client, mock_memory, status, code):
+        mock_memory.add.side_effect = _llm_failure(_ProviderStatusError(status, code))
+        resp = client.post("/memories", json=self._BODY)
+        assert resp.status_code == 424
+        assert resp.json()["code"] == "provider_refused_content"
+
+    def test_content_refusal_code_read_from_nested_error_body(self, client, mock_memory):
+        exc = _ProviderStatusError(403)
+        exc.body = {"error": {"code": "secret"}}
+        mock_memory.add.side_effect = _llm_failure(exc)
+        resp = client.post("/memories", json=self._BODY)
+        assert resp.status_code == 424
+
+    def test_plain_403_is_still_an_auth_failure(self, client, mock_memory):
+        mock_memory.add.side_effect = _llm_failure(_ProviderStatusError(403))
+        resp = client.post("/memories", json=self._BODY)
+        assert resp.status_code == 502
+        assert resp.json()["code"] == "provider_auth_failed"
+
+    def test_refusal_code_on_a_retryable_status_is_not_a_content_refusal(self, client, mock_memory):
+        mock_memory.add.side_effect = _llm_failure(_ProviderStatusError(429, "secret"))
+        resp = client.post("/memories", json=self._BODY)
+        assert resp.status_code == 502
+
+    def test_refusal_never_echoes_the_provider_message(self, client, mock_memory):
+        exc = _ProviderStatusError(403, "secret")
+        exc.args = ("refused: sk-thisMustNotAppearInTheResponse0000",)
+        mock_memory.add.side_effect = _llm_failure(exc)
+        resp = client.post("/memories", json=self._BODY)
+        assert "thisMustNotAppear" not in resp.text
 
     def test_add_quota_exhausted_returns_distinct_code(self, client, mock_memory):
         import httpx

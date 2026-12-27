@@ -197,6 +197,10 @@ If `alembic upgrade head` fails on first boot, see the [Troubleshooting](#troubl
     Provider credential errors surface as `502 Upstream provider error.`. Check `docker compose logs mem0` for the full trace, then fix the key on the Configuration page and hit **Save**.
   </Accordion>
 
+  <Accordion title="Add returns 424 (provider refused the content)">
+    The provider, or a proxy in front of it, refused that one request for what it contained: a content filter, or a scan that found something shaped like a credential. The response code is `provider_refused_content`. Sending the same request again gets the same answer, so a client that retries failed writes should set this one aside instead of queueing it. Every other upstream failure stays `502`.
+  </Accordion>
+
   <Accordion title="Alembic migrations fail on startup">
     Inspect the logs:
     ```bash
